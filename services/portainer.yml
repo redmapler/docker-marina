@@ -1,0 +1,24 @@
+# Portainer CE：基于 Web 的 Docker 管理界面，用于查看 / 启停本项目内的容器
+#
+# 说明：
+# 1. 通过挂载 /var/run/docker.sock 访问宿主机 Docker 引擎（Windows Docker Desktop
+#    的 WSL2 后端可用；//./pipe/docker_engine 在容器内不可用）
+# 2. 首次访问需输入 setup token（每次启动都打印在容器日志：docker compose logs portainer），
+#    并在 5 分钟内创建管理员账号；超时会被锁定，重启容器后会生成新的 token
+# 3. 网络完全可信时可用 --no-setup-token 关闭 token 校验：command: ["--no-setup-token"]
+# 4. 用户与配置持久化在 ./data/portainer，删除容器不丢失
+services:
+  portainer:
+    container_name: common-portainer
+    image: portainer/portainer-ce:lts
+    restart: always
+    networks:
+      - dev_net
+    ports:
+      # HTTP 访问地址 http://localhost:19000；如需仅本机访问改为 127.0.0.1:19000:9000
+      - "19000:9000"
+      # HTTPS（自签名证书），需要时取消注释
+      # - "19443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data/portainer:/data

@@ -1,0 +1,22 @@
+# Elasticsearch 8.11.0：全文检索服务（可选）
+# profiles: optional —— 默认不启动，可在管理面板启用或 docker compose --profile optional up -d elasticsearch
+services:
+  elasticsearch:
+    container_name: common-elasticsearch
+    image: elasticsearch:8.11.0
+    restart: always
+    profiles: ["optional"]
+    environment:
+      - discovery.type=single-node
+      - ELASTIC_PASSWORD=dev123456
+      - xpack.security.enabled=true
+      - xpack.security.enrollment.enabled=false
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+    volumes:
+      - ./data/elasticsearch:/usr/share/elasticsearch/data
+      - ./conf/elasticsearch/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml
+    networks:
+      - dev_net
+    ports:
+      - 19200:9200
+      - 19300:9300

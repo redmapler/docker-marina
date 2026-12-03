@@ -1,0 +1,17 @@
+# Milvus v2.4.15：向量数据库（单机模式，可选）
+services:
+  milvus:
+    container_name: common-milvus
+    image: milvusdb/milvus:v2.4.15
+    restart: always
+    profiles: ["optional"]
+    networks:
+      - dev_net
+    ports:
+      - 19530:9091
+    volumes:
+      - ./data/milvus:/milvus/data
+    environment:
+      ETCD_USE_EMBED: true
+      COMMON_STORAGETYPE: local
+    command: milvus run standalone

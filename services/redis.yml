@@ -1,0 +1,14 @@
+# Redis：多项目共用的缓存服务（端口 16379）
+services:
+  redis:
+    container_name: common-redis
+    image: redis:7.0.4
+    restart: always
+    volumes:
+      - ./data/redis:/data
+      - ./conf/redis/redis.conf:/usr/local/etc/redis.conf
+    networks:
+      - dev_net
+    ports:
+      - 16379:6379
+    command: ["redis-server", "/usr/local/etc/redis.conf", "--requirepass", "dev123456"]

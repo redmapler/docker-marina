@@ -1,0 +1,18 @@
+# DBHub MCP Server 配置模板（示例）
+# 用法：复制为 dbhub.toml 并填入真实连接信息；dbhub.toml 已被 .gitignore 忽略，勿提交
+# 说明：该文件被 common-dbhub 容器以只读方式挂载为 /dbhub.toml
+# 注意：容器内 127.0.0.1 指向容器自身，访问宿主机服务须用 host.docker.internal
+
+[[sources]]
+id = "local"
+description = "本地电脑部署的MySql服务"
+dsn = "mysql://root:123456@host.docker.internal:13306/common"
+
+
+# {
+#   "mcpServers": {
+#     "dbhub": {
+#       "url": "http://localhost:18080/mcp"
+#     }
+#   }
+# }

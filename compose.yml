@@ -1,0 +1,40 @@
+# 统一编排入口：仅保留网络定义与 include 列表
+# 每个服务拆分到 services/*.yml，便于独立维护与单独启停
+# 说明：include 中必须显式指定 project_directory: .，否则被包含文件里的 ./data 等
+# 相对路径会以 services/ 目录为基准解析，导致挂载路径错位
+# 固定 compose 项目名（默认取目录名）：这样目录改名后容器仍归属同一项目，不会被当作孤儿重建
+name: docker-marina
+
+networks:
+  dev_net:
+    driver: bridge
+    external: true
+    ipam: #网络配置
+      driver: default
+      config:
+        - subnet: 172.18.0.0/16 #IP区间
+
+include:
+  # 基础设施：mysql 为本地开发库（DBHub 的 local 源也依赖它），nginx 为 optional（默认不启动）
+  - path: services/mysql.yml # 数据库（本地开发库）
+    project_directory: .
+  - path: services/nginx.yml # Web 入口（optional）
+    project_directory: .
+  # 常用服务（默认启动）
+  - path: services/redis.yml
+    project_directory: .
+  - path: services/dbhub.yml
+    project_directory: .
+  - path: services/portainer.yml # 容器管理界面（Portainer CE）
+    project_directory: .
+  # 可选服务（带 profiles: optional，默认不启动）
+  - path: services/elasticsearch.yml
+    project_directory: .
+  - path: services/kibana.yml
+    project_directory: .
+  - path: services/qdrant.yml
+    project_directory: .
+  - path: services/milvus.yml
+    project_directory: .
+  - path: services/n8n.yml
+    project_directory: .

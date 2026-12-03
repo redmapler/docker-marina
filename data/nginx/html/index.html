@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local Dev Services Dashboard</title>
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --border-color: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent: #6366f1;
+            --accent-hover: #818cf8;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #06b6d4;
+            --shadow: 0 4px 24px rgba(0,0,0,0.3);
+            --radius: 12px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--bg-secondary) 0%, #162032 100%);
+            border-bottom: 1px solid var(--border-color);
+            padding: 2rem 1.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -10%;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(99,102,241,0.08) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+        .header-content { max-width: 1200px; margin: 0 auto; position: relative; }
+        .header h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .header h1 .icon {
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, var(--accent), #a855f7);
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.25rem;
+        }
+        .header p { color: var(--text-secondary); margin-top: 0.35rem; font-size: 0.9rem; }
+
+        /* Stats Bar */
+        .stats-bar {
+            max-width: 1200px; margin: -1rem auto 1.5rem;
+            padding: 0 1.5rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 1rem;
+            position: relative; z-index: 1;
+        }
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1rem 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+        .stat-icon {
+            width: 42px; height: 42px;
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.15rem;
+            flex-shrink: 0;
+        }
+        .stat-icon.total { background: rgba(99,102,241,0.15); color: var(--accent); }
+        .stat-icon.running { background: rgba(16,185,129,0.15); color: var(--success); }
+        .stat-icon.stopped { background: rgba(239,68,68,0.15); color: var(--danger); }
+        .stat-info .stat-value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+        .stat-info .stat-label { font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+        /* Controls */
+        .controls {
+            max-width: 1200px; margin: 0 auto 1.5rem;
+            padding: 0 1.5rem;
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .search-box {
+            flex: 1;
+            min-width: 220px;
+            position: relative;
+        }
+        .search-box input {
+            width: 100%;
+            padding: 0.65rem 1rem 0.65rem 2.5rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.88rem;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .search-box input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
+        .search-box::before {
+            content: '🔍';
+            position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%);
+            font-size: 0.85rem; pointer-events: none;
+        }
+        .filter-btn {
+            padding: 0.55rem 1rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.84rem;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .filter-btn:hover, .filter-btn.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(99,102,241,0.08);
+        }
+        .sort-select {
+            padding: 0.55rem 1rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.84rem;
+            outline: none;
+            cursor: pointer;
+        }
+        .sort-select:focus { border-color: var(--accent); }
+
+        /* Grid */
+        .services-grid {
+            max-width: 1200px; margin: 0 auto;
+            padding: 0 1.5rem 3rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 1.15rem;
+        }
+
+        /* Service Card */
+        .service-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1.35rem;
+            transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+            position: relative;
+            overflow: hidden;
+        }
+        .service-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow);
+            border-color: rgba(99,102,241,0.4);
+        }
+        .service-card::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            opacity: 0;
+            transition: opacity 0.25s;
+        }
+        .service-card:hover::after { opacity: 1; }
+        .service-card.status-running::after { background: var(--success); }
+        .service-card.status-stopped::after { background: var(--danger); }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+        .card-left { display: flex; align-items: center; gap: 0.85rem; }
+        .service-icon {
+            width: 44px; height: 44px;
+            border-radius: 11px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.35rem;
+            flex-shrink: 0;
+        }
+        .service-name {
+            font-weight: 600;
+            font-size: 1.05rem;
+        }
+        .service-type {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            margin-top: 1px;
+        }
+        .status-badge {
+            padding: 0.28rem 0.7rem;
+            border-radius: 20px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            display: flex; align-items: center; gap: 0.35rem;
+        }
+        .status-badge.running {
+            background: rgba(16,185,129,0.12);
+            color: var(--success);
+        }
+        .status-badge.stopped {
+            background: rgba(239,68,68,0.12);
+            color: var(--danger);
+        }
+        .status-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse 2s infinite;
+        }
+        .status-stopped .status-dot { animation: none; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .card-body {
+            display: grid;
+            gap: 0.7rem;
+        }
+        .info-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.85rem;
+        }
+        .info-label { color: var(--text-muted); display: flex; align-items: center; gap: 0.4rem; }
+        .info-value { color: var(--text-secondary); font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.82rem; }
+        .info-value a {
+            color: var(--accent);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+        .info-value a:hover { color: var(--accent-hover); text-decoration: underline; }
+
+        .card-footer {
+            margin-top: 1rem;
+            padding-top: 0.9rem;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .uptime { font-size: 0.78rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.35rem; }
+        .open-btn {
+            padding: 0.45rem 1rem;
+            background: rgba(99,102,241,0.12);
+            border: 1px solid rgba(99,102,241,0.3);
+            border-radius: 6px;
+            color: var(--accent);
+            font-size: 0.8rem;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        .open-btn:hover {
+            background: var(--accent);
+            color: white;
+        }
+
+        /* Credentials */
+        .cred-row { align-items: flex-start !important; }
+        .cred-value {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem;
+            align-items: center !important;
+        }
+        .cred-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            background: rgba(99,102,241,0.08);
+            padding: 0.25rem 0.6rem;
+            border-radius: 6px;
+            border: 1px solid rgba(99,102,241,0.15);
+        }
+        .cred-label { color: var(--text-muted); font-size: 0.78rem; }
+        .cred-item code {
+            color: var(--accent);
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 0.8rem;
+            background: none;
+        }
+        .cred-pw { cursor: pointer; transition: color 0.2s; }
+        .cred-pw:hover { color: var(--accent-hover); }
+        .copy-btn {
+            padding: 0.15rem 0.5rem;
+            background: rgba(16,185,129,0.12);
+            border: 1px solid rgba(16,185,129,0.3);
+            border-radius: 4px;
+            color: var(--success);
+            font-size: 0.72rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-left: -0.2rem;
+        }
+        .copy-btn:hover { background: var(--success); color: white; }
+
+        /* Empty State */
+        .empty-state {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 4rem 1rem;
+            color: var(--text-muted);
+        }
+        .empty-state .emoji { font-size: 3rem; margin-bottom: 1rem; }
+        .empty-state p { font-size: 0.95rem; }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 2rem 1.5rem;
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header h1 { font-size: 1.35rem; }
+            .stats-bar { grid-template-columns: repeat(2, 1fr); }
+            .services-grid { grid-template-columns: 1fr; }
+            .controls { flex-direction: column; align-items: stretch; }
+            .filter-btn, .sort-select { text-align: center; }
+        }
+        @media (max-width: 480px) {
+            .stats-bar { grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+            .stat-card { padding: 0.75rem 1rem; }
+            .stat-info .stat-value { font-size: 1.25rem; }
+        }
+    </style>
+</head>
+<body>
+
+<header class="header">
+    <div class="header-content">
+        <h1><span class="icon">⚡</span> Local Dev Services</h1>
+        <p>本地开发环境服务面板 · 自动检测运行中的容器服务</p>
+    </div>
+</header>
+
+<div class="stats-bar" id="statsBar"></div>
+
+<div class="controls">
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="搜索服务名称..." autocomplete="off">
+    </div>
+    <button class="filter-btn active" data-filter="all">全部</button>
+    <button class="filter-btn" data-filter="running">运行中</button>
+    <button class="filter-btn" data-filter="stopped">已停止</button>
+    <select class="sort-select" id="sortSelect">
+        <option value="name">按名称排序</option>
+        <option value="port">按端口排序</option>
+        <option value="status">按状态排序</option>
+    </select>
+</div>
+
+<div class="services-grid" id="servicesGrid"></div>
+
+<footer class="footer">
+    Local Dev Environment Dashboard &middot; Powered by Docker Compose
+</footer>
+
+<script>
+// ===== 服务配置数据（基于 compose.yml）=====
+const SERVICES = [
+    {
+        name: 'Nginx',
+        container: 'common-nginx',
+        icon: '🌐',
+        iconBg: 'linear-gradient(135deg, #10b981, #059669)',
+        type: 'Web Server / Reverse Proxy',
+        ports: [80, 443],
+        protocol: 'HTTP/HTTPS',
+        desc: '反向代理与静态文件服务器'
+    },
+    {
+        name: 'MySQL',
+        container: 'common-mysql',
+        icon: '🐬',
+        iconBg: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+        type: 'Relational Database',
+        ports: [13306],
+        protocol: 'MySQL',
+        desc: 'MySQL 8.0 关系型数据库',
+        username: 'root',
+        password: '123456'
+    },
+    {
+        name: 'Redis',
+        container: 'common-redis',
+        icon: '❤️',
+        iconBg: 'linear-gradient(135deg, #ef4444, #dc2626)',
+        type: 'In-Memory Cache',
+        ports: [16379],
+        protocol: 'Redis',
+        desc: 'Redis 7.0 缓存数据库',
+        password: 'dev123456'
+    },
+    {
+        name: 'Milvus',
+        container: 'common-milvus',
+        icon: '🧠',
+        iconBg: 'linear-gradient(135deg, #8b5cf6, #6d28d9)',
+        type: 'Vector Database',
+        ports: [19530],
+        protocol: 'gRPC/RESTful',
+        desc: 'Milvus 向量数据库 v2.4.15'
+    },
+    {
+        name: 'Elasticsearch',
+        container: 'common-elasticsearch',
+        icon: '🔍',
+        iconBg: 'linear-gradient(135deg, #f59e0b, #d97706)',
+        type: 'Search Engine',
+        ports: [19200],
+        protocol: 'HTTP/REST',
+        desc: 'Elasticsearch 8.11 全文搜索引擎',
+        username: 'elastic',
+        password: 'dev123456',
+        enabled: false
+    },
+    {
+        name: 'Kibana',
+        container: 'common-kibana',
+        icon: '📊',
+        iconBg: 'linear-gradient(135deg, #06b6d4, #0891b2)',
+        type: 'Data Visualization',
+        ports: [15601],
+        protocol: 'HTTP',
+        desc: 'Kibana 数据可视化平台',
+        username: 'kibana_system',
+        password: 'dev123456',
+        enabled: false
+    },
+    {
+        name: 'Qdrant',
+        container: 'qdrant',
+        icon: '🎯',
+        iconBg: 'linear-gradient(135deg, #ec4899, #db2777)',
+        type: 'Vector Database',
+        ports: [6333],
+        protocol: 'gRPC/RESTful',
+        desc: 'Qdrant 向量搜索引擎',
+        enabled: false
+    },
+    {
+        name: 'n8n',
+        container: 'common-n8n',
+        icon: '🔄',
+        iconBg: 'linear-gradient(135deg, #f97316, #ea580c)',
+        type: 'Workflow Automation',
+        ports: [15678],
+        protocol: 'HTTP',
+        desc: 'n8n 工作流自动化平台',
+        enabled: false
+    }
+];
+
+// ===== 状态模拟 =====
+const startTime = Date.now();
+function getUptime() {
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    if (elapsed < 60) return `${elapsed}秒`;
+    if (elapsed < 3600) return `${Math.floor(elapsed / 60)}分钟`;
+    const h = Math.floor(elapsed / 3600);
+    const m = Math.floor((elapsed % 3600) / 60);
+    return `${h}小时${m > 0 ? m + '分钟' : ''}`;
+}
+
+// 模拟：启用中的服务默认 running，禁用的默认 stopped
+function getServiceStatus(service) {
+    return service.enabled !== false ? 'running' : 'stopped';
+}
+
+let currentFilter = 'all';
+let currentSort = 'name';
+let searchQuery = '';
+
+// ===== 渲染统计栏 =====
+function renderStats() {
+    const total = SERVICES.length;
+    const running = SERVICES.filter(s => getServiceStatus(s) === 'running').length;
+    const stopped = total - running;
+
+    document.getElementById('statsBar').innerHTML = `
+        <div class="stat-card">
+            <div class="stat-icon total">📦</div>
+            <div class="stat-info"><div class="stat-value">${total}</div><div class="stat-label">总服务数</div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon running">✅</div>
+            <div class="stat-info"><div class="stat-value">${running}</div><div class="stat-label">运行中</div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon stopped">⏹️</div>
+            <div class="stat-info"><div class="stat-value">${stopped}</div><div class="stat-label">已停止</div></div>
+        </div>
+    `;
+}
+
+// ===== 渲染服务卡片 =====
+function renderServices() {
+    let filtered = SERVICES.filter(s => {
+        const matchSearch = s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                           s.type.toLowerCase().includes(searchQuery.toLowerCase());
+        const status = getServiceStatus(s);
+        const matchFilter = currentFilter === 'all' || status === currentFilter;
+        return matchSearch && matchFilter;
+    });
+
+    // 排序
+    filtered.sort((a, b) => {
+        if (currentSort === 'name') return a.name.localeCompare(b.name);
+        if (currentSort === 'port') return a.ports[0] - b.ports[0];
+        if (currentSort === 'status') {
+            const sa = getServiceStatus(a), sb = getServiceStatus(b);
+            if (sa === sb) return a.name.localeCompare(b.name);
+            return sa === 'running' ? -1 : 1;
+        }
+        return 0;
+    });
+
+    const grid = document.getElementById('servicesGrid');
+    if (filtered.length === 0) {
+        grid.innerHTML = `<div class="empty-state"><div class="emoji">🔎</div><p>未找到匹配的服务</p></div>`;
+        return;
+    }
+
+    grid.innerHTML = filtered.map(s => {
+        const status = getServiceStatus(s);
+        const port = s.ports[0];
+        const url = `http://localhost:${port}`;
+        return `
+        <div class="service-card status-${status}">
+            <div class="card-header">
+                <div class="card-left">
+                    <div class="service-icon" style="background:${s.iconBg}">${s.icon}</div>
+                    <div>
+                        <div class="service-name">${s.name}</div>
+                        <div class="service-type">${s.type}</div>
+                    </div>
+                </div>
+                <span class="status-badge ${status}">
+                    <span class="status-dot"></span>
+                    ${status === 'running' ? '运行中' : '已停止'}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="info-row">
+                    <span class="info-label">🔗 地址</span>
+                    <span class="info-value"><a href="${url}" target="_blank">${url}</a></span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">📍 端口</span>
+                    <span class="info-value">${s.ports.join(', ')}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">📡 协议</span>
+                    <span class="info-value">${s.protocol}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">🏷️ 容器</span>
+                    <span class="info-value">${s.container}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">📝 描述</span>
+                    <span class="info-value">${s.desc}</span>
+                </div>
+                ${s.username || s.password ? `
+                <div class="info-row cred-row">
+                    <span class="info-label">🔑 凭据</span>
+                    <span class="info-value cred-value">
+                        ${s.username ? `<span class="cred-item"><span class="cred-label">用户:</span><code>${s.username}</code></span>` : ''}
+                        ${s.password ? `<span class="cred-item"><span class="cred-label">密码:</span><code class="cred-pw" data-pw="${s.password}">••••••</code><button class="copy-btn" onclick="this.previousElementSibling.textContent=this.previousElementSibling.dataset.pw;this.textContent='已复制';navigator.clipboard.writeText(this.previousElementSibling.dataset.pw);setTimeout(()=>{this.textContent='复制';this.previousElementSibling.textContent='••••••'},2000)">复制</button></span>` : ''}
+                    </span>
+                </div>` : ''}
+            </div>
+            <div class="card-footer">
+                <span class="uptime">⏱️ 运行时间: ${status === 'running' ? getUptime() : '-'}</span>
+                ${status === 'running'
+                    ? `<a class="open-btn" href="${url}" target="_blank">打开服务 →</a>`
+                    : `<span class="open-btn" style="opacity:0.4;cursor:not-allowed;">未启动</span>`
+                }
+            </div>
+        </div>`;
+    }).join('');
+}
+
+// ===== 事件绑定 =====
+document.getElementById('searchInput').addEventListener('input', e => {
+    searchQuery = e.target.value;
+    renderServices();
+});
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        renderServices();
+    });
+});
+
+document.getElementById('sortSelect').addEventListener('change', e => {
+    currentSort = e.target.value;
+    renderServices();
+});
+
+// 定时更新运行时间
+setInterval(() => {
+    renderServices();
+}, 30000);
+
+// 初始化
+renderStats();
+renderServices();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,13 @@
+/bak_files
+/crontab/__pycache__
+/crontab/*.log
+data/milvus/etcd/*
+data/milvus/minio/*
+data/n8n/*
+
+# DBHub 真实连接配置（含明文凭据，勿提交；模板见 conf/dbhub/dbhub.example.toml）
+conf/dbhub/dbhub.toml
+
+# 本机环境变量（compose 自动读取，勿提交）
+/.env
+data/nginx/logs/access.log

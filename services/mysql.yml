@@ -1,0 +1,18 @@
+# MySQL：本机多项目共用的数据库服务
+# 必需服务：管理面板的配置状态存放在这里，不允许在面板中关闭
+services:
+  mysql:
+    container_name: common-mysql
+    image: mysql:8.0 #X86架构
+    #image: amd64/mysql:5.7.29 #arm架构
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_ROOT_HOST: '%'
+    volumes:
+      - ./data/mysql8/lib:/var/lib/mysql
+      - ./conf/mysql8/my.cnf:/etc/mysql/my.cnf
+    networks:
+      - dev_net
+    ports:
+      - 13306:3306

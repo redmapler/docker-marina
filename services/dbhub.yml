@@ -1,0 +1,28 @@
+# DBHub：数据库 MCP Server（HTTP 传输），供 Trae 等 MCP 客户端连接
+# 数据库源定义在 ./conf/dbhub/dbhub.toml（支持热重载，改配置无需重启容器）
+# 注意：默认监听所有网卡且未加鉴权，同网段设备可直接使用，请确认网络环境可信
+services:
+  dbhub:
+    container_name: common-dbhub
+    image: bytebase/dbhub:latest
+    restart: always
+    init: true # 容器内用 init 进程管理信号，保证退出时干净回收
+    networks:
+      - dev_net
+    ports:
+      # - "127.0.0.1:18080:8080" # 仅供宿主机访问时使用
+      - "18080:8080" # 监听所有网卡，局域网可通过 本机IP:18080 访问
+    volumes:
+      - ./conf/dbhub/dbhub.toml:/dbhub.toml:ro # 配置文件只读挂载
+    # --allowed-hosts "*"：DBHub 默认有 DNS-rebinding 防护（拒绝非 localhost 的 Host 头），
+    # 暴露给局域网访问必须放行任意 Host；如需收紧可改为具体 IP:端口
+    command: ["--transport", "http", "--port", "8080", "--config", "/dbhub.toml", "--allowed-hosts", "*"]
+    depends_on:
+      - mysql
+    healthcheck:
+      # 镜像内置 wget（无 curl），/healthz 为 http 模式下的健康检查端点
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s

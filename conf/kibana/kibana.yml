@@ -1,0 +1,7 @@
+server.host: "0.0.0.0"
+server.port: 5601
+elasticsearch.hosts: ["http://elasticsearch:9200"]
+elasticsearch.username: "kibana_system"
+elasticsearch.password: "dev123456"
+i18n.locale: "zh-CN"
+xpack.monitoring.ui.container.elasticsearch.enabled: true

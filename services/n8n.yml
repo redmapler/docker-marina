@@ -1,0 +1,18 @@
+# n8n：自动化工作流平台（可选，端口 15678）
+services:
+  n8n:
+    container_name: common-n8n
+    image: docker.n8n.io/n8nio/n8n
+    restart: always
+    profiles: ["optional"]
+    networks:
+      - dev_net
+    ports:
+      - 15678:5678
+    volumes:
+      - ./data/n8n:/home/node/.n8n
+    environment:
+      - GENERIC_TIMEZONE=Asia/Shanghai
+      - TZ=Asia/Shanghai
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_RUNNERS_ENABLED=true

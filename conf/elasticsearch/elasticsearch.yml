@@ -1,0 +1,13 @@
+cluster.name: "docker-cluster"
+node.name: "node-1"
+path.data: /usr/share/elasticsearch/data
+path.logs: /usr/share/elasticsearch/logs
+network.host: 0.0.0.0
+http.port: 9200
+transport.port: 9300
+discovery.type: single-node
+xpack.security.enabled: true
+xpack.security.enrollment.enabled: false
+xpack.monitoring.collection.enabled: true
+http.cors.enabled: true
+http.cors.allow-origin: "*"
