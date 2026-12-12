@@ -9,6 +9,9 @@ services:
     init: true # 容器内用 init 进程管理信号，保证退出时干净回收
     networks:
       - dev_net
+    extra_hosts:
+      # Linux 原生 Docker 不支持 host.docker.internal，映射到宿主机网关
+      - "host.docker.internal:host-gateway"
     ports:
       # - "127.0.0.1:18080:8080" # 仅供宿主机访问时使用
       - "18080:8080" # 监听所有网卡，局域网可通过 本机IP:18080 访问
