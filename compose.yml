@@ -38,3 +38,7 @@ include:
     project_directory: .
   - path: services/n8n.yml
     project_directory: .
+  - path: services/unsloth.yml # LLM 微调环境 NVIDIA 版（需 GPU 机器，optional）
+    project_directory: .
+  - path: services/unsloth-amd.yml # LLM 微调环境 AMD 版 ROCm（需 GPU 机器，optional）
+    project_directory: .

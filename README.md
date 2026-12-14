@@ -53,6 +53,8 @@ Open <http://localhost:19000>, paste the `setup_token` from the log and create t
 | `qdrant` | `qdrant` | `qdrant/qdrant:latest` | 6333 / 6334 | No |
 | `milvus` | `common-milvus` | `milvusdb/milvus:v2.4.15` | 19530 → 9091 | No |
 | `n8n` | `common-n8n` | `docker.n8n.io/n8nio/n8n` | 15678 → 5678 | No |
+| `unsloth` | `common-unsloth` | `unsloth/unsloth:latest` | 8000 / 8888 | No (GPU) |
+| `unsloth-rocm` | `common-unsloth-rocm` | `unsloth/unsloth-rocm:latest` | 8000 / 8888 | No (GPU) |
 
 Services marked "No" carry `profiles: ["optional"]` and don't start by default. Enable them via `docker compose --profile optional up -d <service>`, or from Portainer.
 
@@ -89,17 +91,19 @@ Runs as a resident container (HTTP transport) for MCP clients such as Trae / Cod
 - Health check: `http://localhost:18080/healthz`
 - Config: `conf/dbhub/dbhub.toml` (contains real credentials, ignored by .gitignore), template in `dbhub.example.toml`; changes **hot-reload**, no restart needed
 
-Configured data sources (multi-source mode, tool names carry the source suffix):
+Configured data sources (multi-source mode; tool names are `execute_sql_<source_id>` / `search_objects_<source_id>`, hyphens become underscores):
 
-| Source id | Description | Tool names |
-| --- | --- | --- |
-| `local` | Local MySQL (via `host.docker.internal:13306` inside the container) | `execute_sql_local` / `search_objects_local` |
-| `test-mysql` | Company test MySQL (tidb, erp databases) | `execute_sql_test_mysql` / `search_objects_test_mysql` |
-| `test-doris` | Company test Doris | `execute_sql_test_doris` / `search_objects_test_doris` |
-| `prod-tidb` | Production TiDB | `execute_sql_prod_tidb` / `search_objects_prod_tidb` |
-| `prod-erp` | Production ERP | `execute_sql_prod_erp` / `search_objects_prod_erp` |
-| `prod-doris` | Production Doris | `execute_sql_prod_doris` / `search_objects_prod_doris` |
-| `likeprompt` | Prompt-sharing database | `execute_sql_likeprompt` / `search_objects_likeprompt` |
+| Source id | Description |
+| --- | --- |
+| `local` | Local MySQL (`common-mysql`, via `host.docker.internal:13306` inside the container) |
+| `test-tree` | Remote test server (Treecenter) |
+| `prod-tree` | Remote production server (Treecenter) |
+| `likeprompt` | Prompt-sharing database |
+| `answer` | In-class Q&A assistant (Zhuayin Planet) |
+| `safe` | Alliance training system (production) |
+| `cs_agent`, `mcp-services`, `evaldesk` | Remote sources, `lazy = true` |
+
+The `local` source resolves `host.docker.internal` through the `extra_hosts` entry in `services/dbhub.yml` (`host-gateway`) — required on native Linux Docker, where the name does not exist by default.
 
 `search_objects_*` is read-only (inspect schemas), `execute_sql_*` runs SQL; remote sources are `lazy = true`, so startup won't force a connection and exit when unreachable.
 
@@ -190,6 +194,26 @@ print(results)
 ## n8n Workflow Automation
 
 Visit <http://localhost:15678>; the timezone is set to `Asia/Shanghai` and data lives in `./data/n8n`.
+
+## Unsloth LLM Fine-tuning (GPU machines only)
+
+> Official docs: <https://unsloth.ai/docs/get-started/install/docker>
+
+Two variants share the same data directories and ports — start only the one matching your GPU. Both carry `profiles: ["optional"]` and never start by default.
+
+| Service | GPU | Image | Host requirements |
+| --- | --- | --- | --- |
+| `unsloth` | NVIDIA | `unsloth/unsloth:latest` | NVIDIA driver + nvidia-container-toolkit |
+| `unsloth-rocm` | AMD (ROCm) | `unsloth/unsloth-rocm:latest` | `/dev/kfd` + `/dev/dri` nodes, `video`/`render` groups |
+
+```bash
+docker compose --profile optional up -d unsloth        # NVIDIA
+docker compose --profile optional up -d unsloth-rocm   # AMD
+```
+
+- Web UI / API: <http://localhost:8000> — JupyterLab: <http://localhost:8888> (password from `JUPYTER_PASSWORD` in `services/unsloth*.yml`, replace the `change-me` placeholder)
+- Workspace: `./data/unsloth/workspace` (mounted at `/workspace/host`) — HuggingFace cache: `~/.cache/huggingface` — Studio assets: `./data/unsloth/unsloth-studio`
+- The image is several GB; the first `up` takes a while to pull. Both services bind the same host ports, so never run both on the same machine at once
 
 ## Directory Layout
 

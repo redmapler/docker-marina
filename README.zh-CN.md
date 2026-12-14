@@ -53,6 +53,8 @@ docker compose logs portainer
 | `qdrant` | `qdrant` | `qdrant/qdrant:latest` | 6333 / 6334 | 否 |
 | `milvus` | `common-milvus` | `milvusdb/milvus:v2.4.15` | 19530 → 9091 | 否 |
 | `n8n` | `common-n8n` | `docker.n8n.io/n8nio/n8n` | 15678 → 5678 | 否 |
+| `unsloth` | `common-unsloth` | `unsloth/unsloth:latest` | 8000 / 8888 | 否（GPU） |
+| `unsloth-rocm` | `common-unsloth-rocm` | `unsloth/unsloth-rocm:latest` | 8000 / 8888 | 否（GPU） |
 
 「否」的服务带 `profiles: ["optional"]`，默认不启动。启用方式二选一：命令行 `docker compose --profile optional up -d <服务名>`，或在 Portainer 中操作。
 
@@ -89,17 +91,19 @@ redis-cli -h 127.0.0.1 -p 16379 -a dev123456
 - 健康检查：`http://localhost:18080/healthz`
 - 配置：`conf/dbhub/dbhub.toml`（含真实凭据，已被 .gitignore 忽略），模板见 `dbhub.example.toml`；修改后**热重载**，无需重启容器
 
-已配置的数据源（多源模式，工具名带源后缀）：
+已配置的数据源（多源模式；工具名为 `execute_sql_<源id>` / `search_objects_<源id>`，id 中的连字符会转成下划线）：
 
-| 源 id | 说明 | 工具名 |
-| --- | --- | --- |
-| `local` | 本地 MySQL（容器内经 `host.docker.internal:13306` 访问） | `execute_sql_local` / `search_objects_local` |
-| `test-mysql` | 公司测试服 MySQL（含 tidb、erp 库） | `execute_sql_test_mysql` / `search_objects_test_mysql` |
-| `test-doris` | 公司测试服 Doris | `execute_sql_test_doris` / `search_objects_test_doris` |
-| `prod-tidb` | 正式服 TiDB | `execute_sql_prod_tidb` / `search_objects_prod_tidb` |
-| `prod-erp` | 正式服 ERP | `execute_sql_prod_erp` / `search_objects_prod_erp` |
-| `prod-doris` | 正式服 Doris | `execute_sql_prod_doris` / `search_objects_prod_doris` |
-| `likeprompt` | 提示词分享库 | `execute_sql_likeprompt` / `search_objects_likeprompt` |
+| 源 id | 说明 |
+| --- | --- |
+| `local` | 本地 MySQL（`common-mysql`，容器内经 `host.docker.internal:13306` 访问） |
+| `test-tree` | 远程测试服（树中央独立站） |
+| `prod-tree` | 远程正式服（树中央独立站） |
+| `likeprompt` | 提示词分享库 |
+| `answer` | 上课点名回答问题助手（爪印星球） |
+| `safe` | 联盟培训系统正式服 |
+| `cs_agent`、`mcp-services`、`evaldesk` | 远程源，`lazy = true` |
+
+`local` 源依赖 `services/dbhub.yml` 里的 `extra_hosts`（`host.docker.internal` → `host-gateway`）——Linux 原生 Docker 默认没有该域名，此配置是必需的。
 
 `search_objects_*` 只读（查表结构），`execute_sql_*` 可执行 SQL；远程源均为 `lazy = true`，启动时不强连，避免连不上导致进程退出。
 
@@ -190,6 +194,26 @@ print(results)
 ## n8n 自动化工作流
 
 访问 <http://localhost:15678>，时区已设为 `Asia/Shanghai`，数据在 `./data/n8n`。
+
+## Unsloth LLM 微调（仅 GPU 机器）
+
+> 官方文档：<https://unsloth.ai/docs/get-started/install/docker>
+
+两个变体共用同一套数据目录和端口，按显卡类型二选一启动。均为 `profiles: ["optional"]`，默认不启动。
+
+| 服务 | 显卡 | 镜像 | 宿主机要求 |
+| --- | --- | --- | --- |
+| `unsloth` | NVIDIA | `unsloth/unsloth:latest` | NVIDIA 驱动 + nvidia-container-toolkit |
+| `unsloth-rocm` | AMD（ROCm） | `unsloth/unsloth-rocm:latest` | `/dev/kfd`、`/dev/dri` 设备节点及 `video`/`render` 用户组 |
+
+```bash
+docker compose --profile optional up -d unsloth        # NVIDIA
+docker compose --profile optional up -d unsloth-rocm   # AMD
+```
+
+- Web UI / API：<http://localhost:8000> —— JupyterLab：<http://localhost:8888>（密码来自 `services/unsloth*.yml` 的 `JUPYTER_PASSWORD`，部署前把 `change-me` 占位符改掉）
+- 工作区：`./data/unsloth/workspace`（挂载为 `/workspace/host`）—— HuggingFace 缓存：`~/.cache/huggingface` —— Studio 资源：`./data/unsloth/unsloth-studio`
+- 镜像体积达数 GB，首次 `up` 拉取耗时较长；两个服务绑定相同宿主机端口，同一台机器上不要同时启动
 
 ## 目录结构
 

@@ -1,0 +1,33 @@
+# Unsloth：LLM 微调训练环境（Jupyter + Web UI），AMD GPU 版（ROCm）
+# 需要宿主机有 /dev/kfd、/dev/dri 设备节点及 video/render 用户组
+# NVIDIA 显卡请用 unsloth.yml
+# profiles: optional —— 默认不启动，GPU 机器上：
+#   docker compose --profile optional up -d unsloth-rocm
+# 端口：8000 = Unsloth Web UI / API，8888 = JupyterLab（密码 JUPYTER_PASSWORD）
+services:
+  unsloth-rocm:
+    container_name: common-unsloth-rocm
+    image: unsloth/unsloth-rocm:latest
+    restart: always
+    profiles: ["optional"]
+    ipc: host # 训练进程间共享内存（PyTorch DataLoader 需要）
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    environment:
+      JUPYTER_PASSWORD: change-me # TODO: 部署时改成真实密码
+    group_add:
+      - video
+      - render
+    devices:
+      - /dev/kfd # ROCm 内核驱动
+      - /dev/dri # GPU 渲染节点
+    networks:
+      - dev_net
+    ports:
+      - "8000:8000"
+      - "8888:8888"
+    volumes:
+      - ./data/unsloth/workspace:/workspace/host # 工作区（脚本/数据/输出）
+      - ${HOME}/.cache/huggingface:/workspace/.cache/huggingface # HF 模型缓存
+      - ./data/unsloth/unsloth-studio:/opt/unsloth-studio # Unsloth Studio 资源
