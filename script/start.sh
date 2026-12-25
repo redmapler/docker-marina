@@ -4,7 +4,7 @@
 #
 # Steps:
 #   1. Check Docker CLI / engine / Compose v2
-#   2. Create the external network dev_net (skipped if it exists; subnet is verified)
+#   2. Create the external network dev_net with a Docker-assigned subnet, or reuse it if it exists
 #   3. Generate conf/dbhub/dbhub.toml (copied from the template if missing)
 #   4. Validate the compose config and start the default services (mysql / redis / dbhub / portainer)
 #   5. Poll the Portainer status endpoint, then print the URLs and the setup token (for creating the first admin user)
@@ -15,7 +15,6 @@
 #   bash script/start.sh --help       # show this help
 #
 # Optional environment variables:
-#   NETWORK_SUBNET  Subnet used when creating dev_net, default 172.18.0.0/16 (matches compose.yml)
 #   WAIT_SECONDS    Seconds to wait for Portainer, default 180
 # =============================================================================
 
@@ -60,7 +59,6 @@ ROOT_DIR="$ROOT_DIR_NORMALIZED"
 cd "$ROOT_DIR"
 
 NETWORK_NAME="dev_net"
-NETWORK_SUBNET="${NETWORK_SUBNET:-172.18.0.0/16}"
 DBHUB_TPL="conf/dbhub/dbhub.example.toml"
 DBHUB_CFG="conf/dbhub/dbhub.toml"
 # Portainer 状态接口（容器 9000 端口映射到宿主机 19000），用于判断是否就绪
@@ -107,23 +105,15 @@ check_docker() {
 }
 
 # ----------------------------------------------------------------------- 步骤 2
-# 外部网络：已存在则不重建（重建会导致既有容器断网）；网段不符只提示不阻断
+# 外部网络已存在则复用，否则由 Docker 自动分配网段
 ensure_network() {
     if docker network inspect "$NETWORK_NAME" >/dev/null 2>&1; then
-        local subnet
-        subnet="$(docker network inspect "$NETWORK_NAME" \
-            --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}' 2>/dev/null | tr -d '[:space:]')"
-        ok "External network $NETWORK_NAME already exists (subnet ${subnet:-unknown}), skipping"
-        if [ -n "$subnet" ] && [ "$subnet" != "172.18.0.0/16" ]; then
-            warn "Subnet $subnet differs from 172.18.0.0/16 declared in compose.yml; services wired by fixed IP may be affected"
-        fi
+        ok "External network $NETWORK_NAME already exists, reusing it"
         return 0
     fi
 
-    # 说明：dev_net 为 external，compose.yml 里的 ipam 声明不会自动创建网络，
-    # 必须在这里显式创建；网段与 compose.yml 声明（172.18.0.0/16）保持一致
-    docker network create --subnet "$NETWORK_SUBNET" "$NETWORK_NAME" >/dev/null
-    ok "Created external network $NETWORK_NAME (subnet $NETWORK_SUBNET)"
+    docker network create "$NETWORK_NAME" >/dev/null
+    ok "Created external network $NETWORK_NAME with a Docker-assigned subnet"
 }
 
 # ----------------------------------------------------------------------- 步骤 3

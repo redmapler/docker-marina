@@ -22,7 +22,7 @@ bash script/start.sh          # --no-start: prepare only, do not start container
 
 ```powershell
 # 1. Create the external network (skipped if it exists; dev_net is declared external in compose)
-docker network create --subnet 172.18.0.0/16 dev_net
+docker network create dev_net
 
 # 2. Prepare the DBHub config BEFORE starting: dbhub.yml bind-mounts dbhub.toml, and if the
 #    file is missing Docker creates an empty directory in its place and the container fails
@@ -37,7 +37,7 @@ docker compose logs portainer
 
 Open <http://localhost:19000>, paste the `setup_token` from the log and create the admin user — within 5 minutes of the container starting. If the instance locks, `docker compose restart portainer` prints a fresh token.
 
-> `dev_net` is declared `external` in `compose.yml`, so it has to be created manually first and the existing network always wins over the declaration. Keep the subnet at `172.18.0.0/16` so it matches what `compose.yml` declares.
+> `dev_net` is declared `external` in `compose.yml`, so it must exist before Compose starts. The startup script creates it if needed and Docker assigns the subnet automatically. An existing `dev_net` is reused unchanged.
 
 ## Service List
 
@@ -76,7 +76,7 @@ Services marked "No" carry `profiles: ["optional"]` and don't start by default. 
 When connecting other projects as containers, set networks to `dev_net` and use the host gateway address (inside containers, `host.docker.internal` also works):
 
 ```bash
-docker network inspect dev_net --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}'   # currently 172.18.0.1
+docker network inspect dev_net --format '{{range .IPAM.Config}}{{println .Gateway}}{{end}}'
 
 mysql -h 127.0.0.1 -P 13306 -uroot -p123456
 redis-cli -h 127.0.0.1 -p 16379 -a dev123456

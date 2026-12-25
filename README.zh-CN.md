@@ -22,7 +22,7 @@ bash script/start.sh          # --no-start：只做准备，不启动容器
 
 ```powershell
 # 1. 创建外部网络（已存在则跳过；compose 中 dev_net 声明为 external）
-docker network create --subnet 172.18.0.0/16 dev_net
+docker network create dev_net
 
 # 2. 必须在启动前准备 DBHub 配置：dbhub.yml 直接挂载 dbhub.toml，
 #    文件缺失时 Docker 会把它建成空目录，导致容器启动失败
@@ -37,7 +37,7 @@ docker compose logs portainer
 
 打开 <http://localhost:19000>，粘贴日志中的 `setup_token` 并创建管理员账号——需在容器启动后 5 分钟内完成；若已锁定，执行 `docker compose restart portainer` 会生成新的 token。
 
-> `compose.yml` 中 `dev_net` 声明为 `external`，必须先手动创建，且已存在的网络优先于声明值。网段请保持 `172.18.0.0/16`，与 `compose.yml` 的声明一致。
+> `compose.yml` 中 `dev_net` 声明为 `external`，因此启动 Compose 前网络必须已存在。启动脚本会在需要时创建网络，由 Docker 自动分配网段；已有 `dev_net` 会直接复用，不做改动。
 
 ## 服务清单
 
@@ -76,7 +76,7 @@ docker compose logs portainer
 其它项目以容器方式接入时，把 networks 改为 `dev_net`；用宿主机网关地址连接（容器内也可以用 `host.docker.internal`）：
 
 ```bash
-docker network inspect dev_net --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}'   # 当前为 172.18.0.1
+docker network inspect dev_net --format '{{range .IPAM.Config}}{{println .Gateway}}{{end}}'
 
 mysql -h 127.0.0.1 -P 13306 -uroot -p123456
 redis-cli -h 127.0.0.1 -p 16379 -a dev123456
