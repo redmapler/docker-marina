@@ -6,11 +6,11 @@
 #   1. Check Docker CLI / engine / Compose v2
 #   2. Create the external network dev_net with a Docker-assigned subnet, or reuse it if it exists
 #   3. Generate conf/dbhub/dbhub.toml (copied from the template if missing)
-#   4. Validate the compose config and start the default services (mysql / redis / dbhub / portainer)
-#   5. Poll the Portainer status endpoint, then print the URLs and the setup token (for creating the first admin user)
+#   4. Read script/config.yaml and start only the configured services
+#   5. Poll Portainer only when it is included in the configured services
 #
 # Usage (on Windows run it from Git Bash or WSL):
-#   bash script/start.sh              # prepare + start + wait until ready
+#   bash script/start.sh              # prepare + start configured services
 #   bash script/start.sh --no-start   # prepare only, do not start containers
 #   bash script/start.sh --help       # show this help
 #
@@ -59,6 +59,7 @@ ROOT_DIR="$ROOT_DIR_NORMALIZED"
 cd "$ROOT_DIR"
 
 NETWORK_NAME="dev_net"
+START_CONFIG="script/config.yaml"
 DBHUB_TPL="conf/dbhub/dbhub.example.toml"
 DBHUB_CFG="conf/dbhub/dbhub.toml"
 # Portainer 状态接口（容器 9000 端口映射到宿主机 19000），用于判断是否就绪
@@ -66,6 +67,7 @@ PORTAINER_STATUS="http://127.0.0.1:19000/api/status"
 HEALTH_TIMEOUT="${WAIT_SECONDS:-180}"
 
 NO_START=0
+START_SERVICES=()
 
 # 终端着色：仅在交互终端启用，避免重定向到文件时出现转义字符
 if [ -t 1 ]; then
@@ -93,6 +95,51 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+# --------------------------------------------------------------------- 配置文件
+# 读取简单 YAML 列表，避免依赖 yq，保证 Git Bash、WSL 和 Linux 都能运行。
+read_start_config() {
+    if [ ! -f "$START_CONFIG" ]; then
+        printf '%s\n' '# 启动服务列表。留空时，bash script/start.sh 只做准备，不启动容器。' 'services: []' > "$START_CONFIG"
+        warn "Created empty start config: $START_CONFIG"
+    fi
+
+    local in_services=0 line service
+    while IFS= read -r line || [ -n "$line" ]; do
+        if [[ "$line" =~ ^[[:space:]]*services:[[:space:]]*\[\][[:space:]]*(#.*)?$ ]]; then
+            in_services=0
+            continue
+        fi
+        if [[ "$line" =~ ^[[:space:]]*services:[[:space:]]*$ ]]; then
+            in_services=1
+            continue
+        fi
+        [ "$in_services" -eq 1 ] || continue
+        [[ "$line" =~ ^[[:space:]]*-([[:space:]]*)([a-zA-Z0-9_-]+)[[:space:]]*(#.*)?$ ]] || {
+            [[ -z "${line//[[:space:]]/}" || "$line" =~ ^[[:space:]]*# ]] && continue
+            die "Invalid services entry in $START_CONFIG: $line"
+        }
+        service="${BASH_REMATCH[2]}"
+        START_SERVICES+=("$service")
+    done < "$START_CONFIG"
+}
+
+validate_start_services() {
+    [ "${#START_SERVICES[@]}" -eq 0 ] && return 0
+
+    local available service found available_service
+    available="$(docker compose --profile '*' config --services)" || die "Unable to list Compose services"
+    for service in "${START_SERVICES[@]}"; do
+        found=0
+        while IFS= read -r available_service; do
+            if [ "${available_service%$'\r'}" = "$service" ]; then
+                found=1
+                break
+            fi
+        done <<< "$available"
+        [ "$found" -eq 1 ] || die "Unknown service '$service' in $START_CONFIG"
+    done
+}
 
 # ----------------------------------------------------------------------- 步骤 1
 # 环境检查：缺任何一项都直接失败，避免后面报出难懂的错误
@@ -129,14 +176,19 @@ ensure_dbhub_config() {
 }
 
 # ----------------------------------------------------------------------- 步骤 4
-# 启动默认服务（不含 optional profile）；全部使用官方镜像，无需构建
+# 只启动配置文件列出的服务，Compose 会自动处理 depends_on 依赖
 start_services() {
     info "Validating compose config"
     docker compose config --quiet || die "compose config validation failed; check services/*.yml and .env"
     ok "compose config is valid"
 
-    info "Starting default services (mysql / redis / dbhub / portainer)"
-    docker compose up -d
+    if [ "${#START_SERVICES[@]}" -eq 0 ]; then
+        ok "No services configured in $START_CONFIG; no containers started"
+        return 0
+    fi
+
+    info "Starting configured services: ${START_SERVICES[*]}"
+    docker compose up -d "${START_SERVICES[@]}"
     ok "Start command issued"
 }
 
@@ -183,16 +235,29 @@ print_setup_token() {
 
 # ------------------------------------------------------------------------- 汇总
 print_summary() {
+    local running_services service endpoint printed=0
     printf '\n'
     docker compose ps
-    cat <<'EOF'
+    running_services="$(docker compose --profile '*' ps --status running --services)"
 
-URLs:
-  Portainer    http://localhost:19000   (LAN: http://<host-IP>:19000; paste the setup token above on first visit)
-  Nginx        http://localhost          (optional: docker compose --profile optional up -d nginx)
-  DBHub MCP    http://localhost:18080/mcp   (health check /healthz, no authentication)
-  MySQL        localhost:13306   root / 123456
-  Redis        localhost:16379   password dev123456
+    while IFS='|' read -r service endpoint; do
+        grep -Fxq -- "$service" <<< "${running_services//$'\r'/}" || continue
+        if [ "$printed" -eq 0 ]; then
+            printf '\nURLs:\n'
+            printed=1
+        fi
+        printf '%s\n' "$endpoint"
+    done <<'EOF'
+portainer|  Portainer    http://localhost:19000   (LAN: http://<host-IP>:19000; setup token required on first visit)
+nginx|  Nginx        http://localhost
+dbhub|  DBHub MCP    http://localhost:18080/mcp   (health check /healthz, no authentication)
+mysql|  MySQL        localhost:13306   root / 123456
+redis|  Redis        localhost:16379   password dev123456
+elasticsearch|  Elasticsearch http://localhost:19200
+kibana|  Kibana       http://localhost:15601
+qdrant|  Qdrant       http://localhost:6333
+milvus|  Milvus       localhost:19530
+n8n|  n8n           http://localhost:15678
 EOF
 }
 
@@ -207,7 +272,9 @@ main() {
         warn "switching between Git Bash and WSL re-creates containers - stick to one environment"
     fi
 
+    read_start_config
     check_docker
+    validate_start_services
 
     ensure_network
     ensure_dbhub_config
@@ -218,8 +285,10 @@ main() {
     fi
 
     start_services
-    wait_for_portainer || exit 1
-    print_setup_token
+    if printf '%s\n' "${START_SERVICES[@]}" | grep -qx portainer; then
+        wait_for_portainer || exit 1
+        print_setup_token
+    fi
     print_summary
 }
 

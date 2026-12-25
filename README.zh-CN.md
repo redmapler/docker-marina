@@ -10,11 +10,23 @@ Windows 本地开发用 Docker 环境：把 MySQL、Redis 等服务做成多项�
 
 前置条件：Docker Desktop（Windows）且 Docker Compose v2 ≥ 2.20（`compose.yml` 使用了 `include` 语法）。
 
-**方式一：一键脚本**（Git Bash / WSL）——自动创建网络、生成 DBHub 配置、启动服务、等待 Portainer 就绪并打印 setup token：
+**方式一：一键脚本**（Git Bash / WSL）——读取 `script/config.yaml`，自动创建网络、生成 DBHub 配置，并只启动配置文件中列出的服务：
 
 ```bash
-bash script/start.sh          # --no-start：只做准备，不启动容器
+bash script/start.sh          # 只启动配置文件中的服务
 ```
+
+示例配置见 `script/config.example.yaml`。首次运行时，如果 `script/config.yaml` 不存在，脚本会自动创建一个空配置。请编辑 `script/config.yaml`，例如：
+
+```yaml
+services:
+  - mysql
+  - redis
+  - dbhub
+  - kibana  # 会自动启动 elasticsearch
+```
+
+请填写 Compose 服务名，而不是文件名。Compose 会自动启动所选服务声明的 `depends_on` 依赖，脚本不会停止已在运行的容器。只有配置了 `portainer` 时，脚本才会等待 Portainer 并打印 setup token。`--no-start` 仍然只做准备，不启动容器。
 
 > 在 PowerShell 里直接调用时 `bash` 走的是 WSL：请用正斜杠（`bash script/start.sh`），并确保 Docker Desktop 已开启对应发行版的 WSL Integration。
 
@@ -41,22 +53,22 @@ docker compose logs portainer
 
 ## 服务清单
 
-| 服务 | 容器名 | 镜像 | 宿主机端口 | 默认启动 |
+| 服务 | 容器名 | 镜像 | 宿主机端口 | 直接执行 `docker compose up -d` 时启动 |
 | --- | --- | --- | --- | --- |
 | `mysql` | `common-mysql` | `mysql:8.0` | 13306 → 3306 | 是（必需） |
 | `redis` | `common-redis` | `redis:7.0.4` | 16379 → 6379 | 是 |
 | `dbhub` | `common-dbhub` | `bytebase/dbhub:latest` | 18080 → 8080 | 是 |
 | `portainer` | `common-portainer` | `portainer/portainer-ce:lts` | 19000 → 9000 | 是 |
 | `nginx` | `common-nginx` | `nginx:1.24.0` | 80 / 443 | 否 |
-| `elasticsearch` | `common-elasticsearch` | `elasticsearch:8.11.0` | 19200 / 19300 | 否 |
-| `kibana` | `common-kibana` | `kibana:8.11.0` | 15601 → 5601 | 否 |
+| `elasticsearch` | `common-elasticsearch` | `elasticsearch:8.11.0` | 19200 / 19300 | 是 |
+| `kibana` | `common-kibana` | `kibana:8.11.0` | 15601 → 5601 | 是 |
 | `qdrant` | `qdrant` | `qdrant/qdrant:latest` | 6333 / 6334 | 否 |
 | `milvus` | `common-milvus` | `milvusdb/milvus:v2.4.15` | 19530 → 9091 | 否 |
 | `n8n` | `common-n8n` | `docker.n8n.io/n8nio/n8n` | 15678 → 5678 | 否 |
 | `unsloth` | `common-unsloth` | `unsloth/unsloth:latest` | 8000 / 8888 | 否（GPU） |
 | `unsloth-rocm` | `common-unsloth-rocm` | `unsloth/unsloth-rocm:latest` | 8000 / 8888 | 否（GPU） |
 
-「否」的服务带 `profiles: ["optional"]`，默认不启动。启用方式二选一：命令行 `docker compose --profile optional up -d <服务名>`，或在 Portainer 中操作。
+标记为「否」的服务带有 `profiles: ["optional"]`。启动脚本仍只启动 `script/config.yaml` 中列出的服务。手动使用 Compose 时，可执行 `docker compose --profile optional up -d <服务名>` 启动这些服务。
 
 ## Portainer
 

@@ -1,0 +1,19 @@
+# 这是示例；启动脚本只读取同目录下的 config.yaml。
+# 填写 Compose 服务名（services: 下的键），不是文件名或容器名。
+# 留空时不启动容器；Compose 会自动启动所选服务的 depends_on 依赖。
+services: []
+
+# 示例（用以下列表替换 services: []，只保留需要的服务）：
+# services:
+#   - mysql
+#   - redis
+#   - dbhub   # 会自动启动 mysql
+#   - portainer
+#   - nginx
+#   - elasticsearch
+#   - kibana  # 会自动启动 elasticsearch
+#   - qdrant
+#   - milvus
+#   - n8n
+#   - unsloth
+#   - unsloth-rocm  # 对应 services/unsloth-amd.yml

@@ -1,10 +1,9 @@
-# Kibana 8.11.0：Elasticsearch 管理界面（可选，依赖 elasticsearch）
+# Kibana 8.11.0：Elasticsearch 管理界面（依赖 elasticsearch）
 services:
   kibana:
     container_name: common-kibana
     image: kibana:8.11.0
     restart: always
-    profiles: ["optional"]
     environment:
       - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
       - ELASTICSEARCH_USERNAME=kibana_system

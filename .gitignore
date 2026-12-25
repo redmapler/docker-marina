@@ -10,4 +10,8 @@ conf/dbhub/dbhub.toml
 
 # 本机环境变量（compose 自动读取，勿提交）
 /.env
+
+# 本机启动服务选择（示例见 script/config.example.yaml）
+/script/config.yaml
+
 data/nginx/logs/access.log

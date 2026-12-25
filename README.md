@@ -10,11 +10,23 @@ Docker environment for local development on Windows: run MySQL, Redis and other 
 
 Prerequisites: Docker Desktop (Windows) with Docker Compose v2 ≥ 2.20 (`compose.yml` uses `include`).
 
-**Option A: one-shot script** (Git Bash / WSL) — creates the network, generates the DBHub config, starts the services, waits for Portainer and prints the setup token:
+**Option A: one-shot script** (Git Bash / WSL) — reads `script/config.yaml`, creates the network and DBHub config, then starts only the listed services:
 
 ```bash
-bash script/start.sh          # --no-start: prepare only, do not start containers
+bash script/start.sh          # starts only the services in the config file
 ```
+
+The example is in `script/config.example.yaml`. On the first run, the script creates an empty `script/config.yaml` if it does not exist. Edit `script/config.yaml`, for example:
+
+```yaml
+services:
+  - mysql
+  - redis
+  - dbhub
+  - kibana  # also starts elasticsearch through depends_on
+```
+
+Use Compose service names, not filenames. Compose starts declared `depends_on` dependencies automatically. The script does not stop existing containers. It waits for Portainer and prints its setup token only when `portainer` is configured. `--no-start` still performs preparation only.
 
 > Invoked from PowerShell, `bash` is WSL's: keep the forward slashes (`bash script/start.sh`) and enable Docker Desktop's WSL integration for your distro.
 
@@ -41,22 +53,22 @@ Open <http://localhost:19000>, paste the `setup_token` from the log and create t
 
 ## Service List
 
-| Service | Container | Image | Host port | Started by default |
+| Service | Container | Image | Host port | Started by plain `docker compose up -d` |
 | --- | --- | --- | --- | --- |
 | `mysql` | `common-mysql` | `mysql:8.0` | 13306 → 3306 | Yes (required) |
 | `redis` | `common-redis` | `redis:7.0.4` | 16379 → 6379 | Yes |
 | `dbhub` | `common-dbhub` | `bytebase/dbhub:latest` | 18080 → 8080 | Yes |
 | `portainer` | `common-portainer` | `portainer/portainer-ce:lts` | 19000 → 9000 | Yes |
 | `nginx` | `common-nginx` | `nginx:1.24.0` | 80 / 443 | No |
-| `elasticsearch` | `common-elasticsearch` | `elasticsearch:8.11.0` | 19200 / 19300 | No |
-| `kibana` | `common-kibana` | `kibana:8.11.0` | 15601 → 5601 | No |
+| `elasticsearch` | `common-elasticsearch` | `elasticsearch:8.11.0` | 19200 / 19300 | Yes |
+| `kibana` | `common-kibana` | `kibana:8.11.0` | 15601 → 5601 | Yes |
 | `qdrant` | `qdrant` | `qdrant/qdrant:latest` | 6333 / 6334 | No |
 | `milvus` | `common-milvus` | `milvusdb/milvus:v2.4.15` | 19530 → 9091 | No |
 | `n8n` | `common-n8n` | `docker.n8n.io/n8nio/n8n` | 15678 → 5678 | No |
 | `unsloth` | `common-unsloth` | `unsloth/unsloth:latest` | 8000 / 8888 | No (GPU) |
 | `unsloth-rocm` | `common-unsloth-rocm` | `unsloth/unsloth-rocm:latest` | 8000 / 8888 | No (GPU) |
 
-Services marked "No" carry `profiles: ["optional"]` and don't start by default. Enable them via `docker compose --profile optional up -d <service>`, or from Portainer.
+Services marked "No" carry `profiles: ["optional"]`. The startup script still starts only services listed in `script/config.yaml`. For manual Compose startup, enable them via `docker compose --profile optional up -d <service>`.
 
 ## Portainer
 

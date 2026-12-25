@@ -1,11 +1,9 @@
-# Elasticsearch 8.11.0：全文检索服务（可选）
-# profiles: optional —— 默认不启动，可在管理面板启用或 docker compose --profile optional up -d elasticsearch
+# Elasticsearch 8.11.0：全文检索服务
 services:
   elasticsearch:
     container_name: common-elasticsearch
     image: elasticsearch:8.11.0
     restart: always
-    profiles: ["optional"]
     environment:
       - discovery.type=single-node
       - ELASTIC_PASSWORD=dev123456
